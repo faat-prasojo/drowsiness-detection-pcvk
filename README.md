@@ -7,7 +7,7 @@ Satu basis kode Flutter untuk **Android, iOS, Web, Windows, macOS, Linux**.
 
 | AMAN | BERHENTI |
 |---|---|
-| ![aman](docs/aman.png) | ![berhenti](docs/berhenti.png) |
+| ![aman](docs/screen-aman.png) | ![berhenti](docs/screen-berhenti.png) |
 
 ## Cara kerja
 

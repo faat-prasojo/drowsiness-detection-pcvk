@@ -2,8 +2,8 @@
 
 Driver drowsiness monitor / mobile app / 2026
 
-![aman](docs/aman.png)
-![berhenti](docs/berhenti.png)
+![aman](docs/screen-aman.png)
+![berhenti](docs/screen-berhenti.png)
 
 ## The story behind it
 
