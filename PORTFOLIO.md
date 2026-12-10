@@ -28,8 +28,10 @@ berjalan dan bisa didemokan di web maupun desktop tanpa kamera.
 
 - Merancang alur pengukuran: kamera → kontur kelopak → rasio → ambang adaptif → aturan penutupan.
 - Membangun tiga mode (LIVE / REPLAY / SIM) dengan deteksi kemampuan platform otomatis.
-- Mendesain antarmuka tiga tingkat keadaan, sparkline 60 detik, perclos, laju kedipan, dan
-  pencatatan alarm per sesi.
+- Memecah aplikasi per tanggung jawab: mesin aturan, sumber sinyal, layar, dan widget — bukan satu
+  file monolit.
+- Mendesain antarmuka tiga tingkat keadaan, progress penutupan menuju 2 detik, sparkline 20 detik,
+  perclos, laju kedipan, dan pencatatan alarm per sesi.
 - Menyiapkan aset rekaman ECR nyata dari dataset untuk mode REPLAY.
 - Menguji: `flutter analyze` bersih, widget test lulus, build APK dan web berhasil, tangkapan layar
   diverifikasi pada lebar 390 px.

@@ -58,10 +58,28 @@ flutter build ios --release         # harus di macOS + Xcode
 ## Struktur
 
 ```
-lib/main.dart          mesin, tiga mode, UI, painter (±700 baris)
-assets/replay.csv      rekaman ECR asli untuk mode REPLAY (120 dtk @10 Hz)
-test/widget_test.dart  uji tampilan dasar
+lib/
+  main.dart              bootstrap: orientasi, status bar, runApp
+  app.dart              MaterialApp + tema
+  theme.dart            palet warna + gaya teks
+  models.dart           Mode, UiState, Sample
+  engine.dart           ambang adaptif + aturan penutupan 2 detik
+  services/
+    signal_hub.dart     sumber sinyal: LIVE (kamera + ML Kit), REPLAY, SIM
+  screens/
+    monitor_screen.dart layar pemantau (status, metrik, chart, alarm)
+  widgets/
+    state_band.dart     blok status besar
+    spark_chart.dart    grafik rasio 20/60 detik + garis ambang
+    detail_sheet.dart   panel angka teknis
+    help_sheet.dart     petunjuk pemakaian
+    empty_backdrop.dart latar mode tanpa kamera
+assets/replay.csv       rekaman ECR asli untuk mode REPLAY (120 dtk @10 Hz)
+test/widget_test.dart   uji tampilan dasar
 ```
+
+Layar tidak tahu dari mana angka berasal: `SignalHub` yang memilih kamera, rekaman, atau
+simulasi, lalu mengirim tiap pembacaan ke `EcrEngine`. Satu sumber kebenaran untuk aturan alarm.
 
 ## Batasan
 

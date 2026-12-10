@@ -1,4 +1,4 @@
-import 'package:ecr_monitor/main.dart';
+import 'package:ecr_monitor/app.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
