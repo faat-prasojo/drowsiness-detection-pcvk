@@ -276,7 +276,12 @@ class _MonitorScreenState extends State<MonitorScreen>
   Widget _topBar() {
     return Row(
       children: [
-        Image.asset('assets/icon/mark.png', width: 20, height: 20),
+        Image.asset(
+          'assets/icon/mark.png',
+          width: 22,
+          height: 22,
+          filterQuality: FilterQuality.high,
+        ),
         const SizedBox(width: 8),
         Text(
           'ECR',

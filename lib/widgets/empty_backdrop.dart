@@ -33,22 +33,7 @@ class _BackdropPainter extends CustomPainter {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
     }
 
-    const m = 18.0, len = 18.0;
-    final frame = Paint()
-      ..color = kDim.withValues(alpha: 0.5)
-      ..strokeWidth = 1;
-    canvas.drawLine(const Offset(m, m), const Offset(m + len, m), frame);
-    canvas.drawLine(const Offset(m, m), const Offset(m, m + len), frame);
-    canvas.drawLine(
-      Offset(size.width - m, m),
-      Offset(size.width - m - len, m),
-      frame,
-    );
-    canvas.drawLine(
-      Offset(size.width - m, m),
-      Offset(size.width - m, m + len),
-      frame,
-    );
+    const m = 18.0;
 
     final tp = TextPainter(
       text: TextSpan(
