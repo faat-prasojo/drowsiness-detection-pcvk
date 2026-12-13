@@ -8,15 +8,14 @@ import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 
 import '../models.dart';
 
-/// Mengalirkan rasio mata dari salah satu sumber: kamera (LIVE),
-/// rekaman ECR (REPLAY), atau sinyal sintetis (SIM).
+/// Mengalirkan pembacaan multimodal dari salah satu sumber: kamera (LIVE),
+/// rekaman (REPLAY), atau sinyal sintetis (SIM).
 ///
-/// UI tidak tahu dari mana angkanya datang — cukup menerima [onRatio].
+/// UI tidak tahu dari mana angkanya datang — cukup menerima [onReading].
 class SignalHub {
-  SignalHub({required this.onRatio, this.replayAsset = 'assets/replay.csv'});
+  SignalHub({required this.onReading, this.replayAsset = 'assets/replay.csv'});
 
-  /// (rasio, delta detik). rasio null = wajah tidak terdeteksi.
-  final void Function(double? ratio, double dt) onRatio;
+  final void Function(Reading reading) onReading;
   final String replayAsset;
 
   CameraController? camera;
@@ -25,6 +24,10 @@ class SignalHub {
   Timer? _timer;
   bool _busy = false;
   String? error;
+
+  /// Diagnostik: berapa frame punya wajah, berapa yang tanpa data mata.
+  int facesSeen = 0;
+  int noEye = 0;
 
   static bool get liveSupported =>
       !kIsWeb &&
@@ -80,8 +83,12 @@ class SignalHub {
       _detector = FaceDetector(
         options: FaceDetectorOptions(
           enableContours: true,
+          enableLandmarks: true,
           enableClassification: true,
-          performanceMode: FaceDetectorMode.fast,
+          minFaceSize: 0.15,
+          // Accurate: kontur dan probabilitas mata lebih andal; fast sering
+          // mengembalikan kontur kosong sehingga ECR tidak pernah terisi.
+          performanceMode: FaceDetectorMode.accurate,
         ),
       );
       await ctrl.startImageStream(_onFrame);
@@ -106,32 +113,86 @@ class SignalHub {
       );
       final faces = await _detector!.processImage(input);
       if (faces.isEmpty) {
-        onRatio(null, 0);
+        onReading(const Reading(dt: 1 / 30));
       } else {
-        final biggest = faces.reduce((a, b) =>
-            a.boundingBox.width * a.boundingBox.height >=
-                    b.boundingBox.width * b.boundingBox.height
-                ? a
-                : b);
-        onRatio(_eyeRatio(biggest), 1 / 30);
+        facesSeen++;
+        final biggest = faces.reduce(
+          (a, b) =>
+              a.boundingBox.width * a.boundingBox.height >=
+                  b.boundingBox.width * b.boundingBox.height
+              ? a
+              : b,
+        );
+        final ecr = _eyeRatio(biggest);
+        if (ecr == null) noEye++;
+        final p = biggest.leftEyeOpenProbability;
+        final q = biggest.rightEyeOpenProbability;
+        onReading(
+          Reading(
+            ecr: ecr,
+            mar: _mouthRatio(biggest),
+            pitch: biggest.headEulerAngleX,
+            eyeProb: p != null || q != null,
+            dt: 1 / 30,
+          ),
+        );
       }
-    } catch (_) {
-      // frame rusak, lewati
+    } catch (e) {
+      // frame rusak / konversi gagal: catat sekali supaya kelihatan di layar
+      error ??= 'frame: $e';
     } finally {
       _busy = false;
     }
   }
 
+  /// Rasio kelopak. Prioritas: probabilitas mata terbuka dari ML Kit, karena
+  /// kontur mata sering menempel di kelopak dan membuat "buka lebar" terbaca
+  /// sempit. Kontur hanya dipakai kalau probabilitas tidak tersedia.
   double? _eyeRatio(Face face) {
+    final p = face.leftEyeOpenProbability;
+    final q = face.rightEyeOpenProbability;
+    if (p != null || q != null) {
+      return ((p ?? q!) + (q ?? p!)) / 2;
+    }
     final left = face.contours[FaceContourType.leftEye]?.points;
     final right = face.contours[FaceContourType.rightEye]?.points;
     if (left == null || right == null || left.length < 3 || right.length < 3) {
-      final p = face.leftEyeOpenProbability;
-      final q = face.rightEyeOpenProbability;
-      if (p == null && q == null) return null;
-      return ((p ?? q!) + (q ?? p!)) / 2;
+      return null;
     }
     return (_spread(left) + _spread(right)) / 2;
+  }
+
+  /// Rasio bukaan mulut: jarak vertikal bibir atas–bawah ÷ lebar mulut.
+  ///
+  /// ML Kit hanya memberi kontur tepi atas bibir atas dan tepi bawah bibir
+  /// bawah (tanpa titik sudut mulut), jadi lebar diambil dari rentang-x
+  /// keempat kontur bibir. Nilai dasarnya dibuang oleh kalibrasi per pengguna.
+  double? _mouthRatio(Face face) {
+    final top = face.contours[FaceContourType.upperLipTop]?.points;
+    final bottom = face.contours[FaceContourType.lowerLipBottom]?.points;
+    final upIn = face.contours[FaceContourType.upperLipBottom]?.points;
+    final lowIn = face.contours[FaceContourType.lowerLipTop]?.points;
+    if (top == null || bottom == null || top.length < 3 || bottom.length < 3) {
+      return null;
+    }
+    var minX = 1e9, maxX = -1e9;
+    var topY = 0.0, bottomY = 0.0;
+    for (final p in top) {
+      minX = math.min(minX, p.x.toDouble());
+      maxX = math.max(maxX, p.x.toDouble());
+      topY += p.y.toDouble();
+    }
+    for (final p in bottom) {
+      minX = math.min(minX, p.x.toDouble());
+      maxX = math.max(maxX, p.x.toDouble());
+      bottomY += p.y.toDouble();
+    }
+    for (final p in [...?upIn, ...?lowIn]) {
+      minX = math.min(minX, p.x.toDouble());
+      maxX = math.max(maxX, p.x.toDouble());
+    }
+    final width = math.max(maxX - minX, 1.0);
+    return ((bottomY / bottom.length) - (topY / top.length)) / width;
   }
 
   double _spread(List<dynamic> points) {
@@ -148,16 +209,35 @@ class SignalHub {
 
   Uint8List _toNv21(CameraImage image) {
     final w = image.width, h = image.height;
+    final y = image.planes[0];
     final out = Uint8List(w * h * 3 ~/ 2);
-    out.setRange(0, w * h, image.planes[0].bytes);
+    // Baris demi baris: bytesPerRow sering lebih besar dari lebar.
+    for (var r = 0; r < h; r++) {
+      final src = r * y.bytesPerRow;
+      final n = math.min(w, y.bytes.length - src);
+      if (n <= 0) break;
+      out.setRange(r * w, r * w + n, y.bytes, src);
+    }
+    if (image.planes.length < 3) {
+      // Bi-planar (NV12): salin UV berurutan apa adanya.
+      if (image.planes.length == 2) {
+        final uv = image.planes[1];
+        final take = math.min(uv.bytes.length, w * h ~/ 2);
+        out.setRange(w * h, w * h + take, uv.bytes);
+      }
+      return out;
+    }
     var pos = w * h;
     final u = image.planes[1];
     final v = image.planes[2];
-    final stride = u.bytesPerRow;
-    final step = u.bytesPerPixel ?? 1;
-    for (var row = 0; row < h ~/ 2; row++) {
+    final rowStride = u.bytesPerRow;
+    final pixStride = u.bytesPerPixel ?? 1;
+    final limit = math.min(u.bytes.length, v.bytes.length);
+    for (var row = 0; row < h ~/ 2 && pos < out.length - 1; row++) {
+      final base = row * rowStride;
       for (var col = 0; col < w ~/ 2; col++) {
-        final i = row * stride + col * step;
+        final i = base + col * pixStride;
+        if (i >= limit) break;
         out[pos++] = v.bytes[i];
         out[pos++] = u.bytes[i];
       }
@@ -166,21 +246,37 @@ class SignalHub {
   }
 
   // ── REPLAY ──────────────────────────────────────────────
+  /// CSV: `t,ecr` atau `t,ecr,mar,pitch`. Kolom kosong = sinyal tidak ada.
   Future<void> _startReplay() async {
-    final raw = await rootBundle.loadString(replayAsset);
-    final values = <double>[];
-    for (final line in raw.split('\n').skip(1)) {
-      final cells = line.trim().split(',');
-      if (cells.length < 2) continue;
-      final v = double.tryParse(cells[1]);
-      if (v != null) values.add(v);
+    try {
+      final raw = await rootBundle.loadString(replayAsset);
+      final rows = <Reading>[];
+      for (final line in raw.split('\n').skip(1)) {
+        final cells = line.trim().split(',');
+        if (cells.length < 2) continue;
+        final ecr = double.tryParse(cells[1].trim());
+        if (ecr == null) continue;
+        rows.add(
+          Reading(
+            ecr: ecr,
+            mar: cells.length > 2 ? double.tryParse(cells[2].trim()) : null,
+            pitch: cells.length > 3 ? double.tryParse(cells[3].trim()) : null,
+            dt: 0.1,
+          ),
+        );
+      }
+      if (rows.isEmpty) {
+        error = 'replay kosong ($replayAsset)';
+        return;
+      }
+      var i = 0;
+      _timer = Timer.periodic(const Duration(milliseconds: 100), (_) {
+        onReading(rows[i % rows.length]);
+        i++;
+      });
+    } catch (e) {
+      error = 'replay: $e';
     }
-    if (values.isEmpty) return;
-    var i = 0;
-    _timer = Timer.periodic(const Duration(milliseconds: 100), (_) {
-      onRatio(values[i % values.length], 0.1);
-      i++;
-    });
   }
 
   // ── SIM ─────────────────────────────────────────────────
@@ -188,16 +284,20 @@ class SignalHub {
     final t0 = DateTime.now();
     _timer = Timer.periodic(const Duration(milliseconds: 33), (_) {
       final t = DateTime.now().difference(t0).inMilliseconds / 1000.0;
-      final phase = t % 26;
-      final double v;
-      if (phase > 22 && phase < 25.6) {
-        v = 0.16; // penutupan panjang -> alarm
+      final phase = t % 34;
+      final double ecr;
+      double mar = 0.10;
+      double pitch = 0;
+      if (phase > 30 && phase < 33.6) {
+        ecr = 0.16; // penutupan panjang -> alarm
       } else if (phase % 4 < 0.18) {
-        v = 0.22; // kedipan
+        ecr = 0.22; // kedipan
       } else {
-        v = 0.40 + 0.010 * math.sin(t * 2.1);
+        ecr = 0.40 + 0.010 * math.sin(t * 2.1);
       }
-      onRatio(v, 1 / 30);
+      if (phase > 12 && phase < 15.5) mar = 0.32; // menguap
+      if (phase > 22 && phase < 23.4) pitch = 22; // menunduk
+      onReading(Reading(ecr: ecr, mar: mar, pitch: pitch, dt: 1 / 30));
     });
   }
 }

@@ -28,7 +28,11 @@ TextStyle labelStyle(
 }
 
 /// Angka monospace + tabular supaya tidak bergeser saat berubah.
-TextStyle numStyle(Color color, double size, {FontWeight weight = FontWeight.w500}) {
+TextStyle numStyle(
+  Color color,
+  double size, {
+  FontWeight weight = FontWeight.w500,
+}) {
   return TextStyle(
     color: color,
     fontSize: size,

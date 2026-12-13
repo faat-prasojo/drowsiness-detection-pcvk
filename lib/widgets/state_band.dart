@@ -21,10 +21,11 @@ class StateBand extends StatelessWidget {
   final double progress;
 
   Color get _color => switch (state) {
-        UiState.alert => kRed,
-        UiState.warn || UiState.calib => kAmber,
-        _ => kInk,
-      };
+    UiState.alert => kRed,
+    UiState.warn || UiState.calib => kAmber,
+    UiState.away => kDim,
+    _ => kInk,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -48,14 +49,23 @@ class StateBand extends StatelessWidget {
           const SizedBox(height: 10),
           AnimatedDefaultTextStyle(
             duration: const Duration(milliseconds: 220),
-            style: labelStyle(c, 42, letterSpacing: 1.2, weight: FontWeight.w700),
+            style: labelStyle(
+              c,
+              46,
+              letterSpacing: 1.0,
+              weight: FontWeight.w700,
+            ),
             child: Text(title, maxLines: 2, softWrap: true),
           ),
           const SizedBox(height: 10),
           Text(
             action,
             maxLines: 3,
-            style: labelStyle(kInk.withValues(alpha: 0.72), 12, letterSpacing: 0.2),
+            style: labelStyle(
+              kInk.withValues(alpha: state == UiState.away ? 0.55 : 0.78),
+              12.5,
+              letterSpacing: 0.2,
+            ),
           ),
           const SizedBox(height: 16),
           // progres penutupan menuju 2 detik

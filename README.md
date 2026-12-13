@@ -1,7 +1,8 @@
 # ECR Monitor — Deteksi Kantuk Pengemudi
 
-Aplikasi pemantau kantuk dari **rasio kelopak mata (ECR)**. Kamera membaca wajah, menghitung
-perbandingan tinggi/lebar kelopak, lalu memberi peringatan ketika mata menutup terlalu lama.
+Aplikasi pemantau kantuk **multimodal**: rasio kelopak mata (ECR), bukaan mulut (MAR), dan
+sudut kepala. Kamera membaca wajah, tiga sinyal itu dikalibrasi per pengemudi, lalu status
+naik dari AMAN ke HATI-HATI ke BERHENTI sebelum kelopak menutup terlalu lama.
 
 Satu basis kode Flutter untuk **Android, iOS, Web, Windows, macOS, Linux**.
 
@@ -12,17 +13,23 @@ Satu basis kode Flutter untuk **Android, iOS, Web, Windows, macOS, Linux**.
 ## Cara kerja
 
 ```
-kamera → ML Kit face detection → kontur kelopak → rasio tinggi/lebar
-                                                        │
-                           kalibrasi 5 dtk: median − max(2·MAD, 0,03)
-                                                        │
-                          rasio < ambang → akumulasi durasi menutup
-                                                        │
-                 ≥ 2 dtk → BERHENTI (alarm + getar) · 0,1–0,4 dtk → kedipan
+kamera → ML Kit face detection → kontur mata, kontur bibir, sudut kepala
+                                   │
+     kalibrasi 5 dtk per pengguna (median + MAD untuk ketiga sinyal)
+                                   │
+   mata < ambang        mulut > ambang        kepala > ambang
+        │                     │                     │
+  tutup ≥ 2 dtk        menguap ≥ 1,5 dtk      menunduk ≥ 0,5 dtk
+        │                     │                     │
+     BERHENTI              HATI-HATI             HATI-HATI
 ```
 
-Layar menampilkan tiga tingkat keadaan — **AMAN / HATI-HATI / BERHENTI** — sehingga bisa dibaca
-sekilas saat mengemudi. Sesi juga mencatat perclos, laju kedipan, dan jumlah alarm.
+Layar menampilkan tiga tingkat keadaan — **AMAN / HATI-HATI / BERHENTI** — dengan satu baris
+alasan dari model ("Model menilai kantuk 0.82"), tiga kartu sinyal, dan satu tombol besar
+**SAYA SADAR** yang membungkam alarm 20 detik tanpa mematikan pantauan.
+
+Saat BERHENTI, alarm WAV (`assets/audio/alarm.wav`) berbunyi berulang bersama getar. Suara
+berhenti saat status kembali AMAN atau tombol SAYA SADAR ditekan.
 
 ## Platform
 
@@ -62,12 +69,12 @@ lib/
   main.dart              bootstrap: orientasi, status bar, runApp
   app.dart              MaterialApp + tema
   theme.dart            palet warna + gaya teks
-  models.dart           Mode, UiState, Sample
-  engine.dart           ambang adaptif + aturan penutupan 2 detik
+  models.dart           Mode, UiState, Reading, Sample
+  engine.dart           ambang adaptif tiga sinyal + aturan alarm
   services/
     signal_hub.dart     sumber sinyal: LIVE (kamera + ML Kit), REPLAY, SIM
   screens/
-    monitor_screen.dart layar pemantau (status, metrik, chart, alarm)
+    monitor_screen.dart layar pemantau (status, sinyal, chart, alarm)
   widgets/
     state_band.dart     blok status besar
     spark_chart.dart    grafik rasio 20/60 detik + garis ambang
@@ -84,9 +91,16 @@ simulasi, lalu mengirim tiap pembacaan ke `EcrEngine`. Satu sumber kebenaran unt
 ## Batasan
 
 - Bukan ECR persis: penelitian memakai diagonal kelopak dari 68 titik dlib, aplikasi memakai
-  rasio tinggi/lebar kontur ML Kit. Konsep sama, angka tidak sebanding.
+  rasio tinggi/lebar kontur ML Kit. MAR juga dihitung dari 4 kontur bibir ML Kit, bukan
+  landmark 48–68 dlib. Konsep sama, angka tidak sebanding.
 - Ambang dihitung saat aplikasi dibuka (kalibrasi 5 detik), bukan dari video alert.
-- Belum memuat model ML; ini aturan penutupan ≥ 2 detik sesuai temuan penelitian.
+- **Status HATI-HATI (≥50%) dan BERHENTI (≥70%) ditentukan model Random Forest** atas fitur
+  10 detik terakhir. Menguap dan menunduk tidak memicu status sendiri — keduanya hanya fitur.
+- Satu-satunya pengecualian: mata tertutup ≥ 2 detik tetap BERHENTI sebagai pengaman darurat.
+- Model dilatih dari 68 titik dlib; aplikasi memakai ML Kit. Karena itu fitur mentah (piksel,
+  ECR dlib) tidak dipakai — hanya besaran relatif yang skalanya sama.
+- Di REPLAY hanya sinyal mata yang tersedia (rekaman `assets/replay.csv` berisi ECR), jadi
+  kartu MULUT dan KEPALA kosong. SIM memutar ketiga sinyal untuk demo.
 - Aplikasi hanya memberi peringatan, bukan menggantikan keputusan pengemudi.
 
 ## Penelitian terkait

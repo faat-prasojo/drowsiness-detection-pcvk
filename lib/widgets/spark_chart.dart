@@ -80,7 +80,11 @@ class _SparkPainter extends CustomPainter {
         ..color = kAmber.withValues(alpha: 0.55)
         ..strokeWidth = 1;
       for (var x = 0.0; x < size.width; x += 6) {
-        canvas.drawLine(Offset(x, y), Offset(math.min(x + 3, size.width), y), dash);
+        canvas.drawLine(
+          Offset(x, y),
+          Offset(math.min(x + 3, size.width), y),
+          dash,
+        );
       }
       if (showLabels) {
         final tp = TextPainter(
@@ -115,7 +119,10 @@ class _SparkPainter extends CustomPainter {
       }
     }
     area
-      ..lineTo(size.width - (now - samples.last.t) / window * size.width, size.height)
+      ..lineTo(
+        size.width - (now - samples.last.t) / window * size.width,
+        size.height,
+      )
       ..close();
 
     final base = shut ? kRed : kInk;
