@@ -47,15 +47,16 @@ class StateBand extends StatelessWidget {
         children: [
           Text('STATUS', style: labelStyle(kDim, 8, letterSpacing: 2.4)),
           const SizedBox(height: 10),
-          AnimatedDefaultTextStyle(
-            duration: const Duration(milliseconds: 220),
+          Text(
+            title,
+            maxLines: 2,
+            softWrap: true,
             style: labelStyle(
               c,
               46,
               letterSpacing: 1.0,
               weight: FontWeight.w700,
             ),
-            child: Text(title, maxLines: 2, softWrap: true),
           ),
           const SizedBox(height: 10),
           Text(
