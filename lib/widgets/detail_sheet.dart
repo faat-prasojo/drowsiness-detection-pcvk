@@ -119,7 +119,7 @@ class DetailSheet extends StatelessWidget {
                 'PROBABILITAS KANTUK',
                 prob == null ? '—' : '${(prob! * 100).toStringAsFixed(0)}%',
               ),
-              _row('AMBANG STATUS', 'HATI-HATI 55% · BERHENTI 85%'),
+              _row('AMBANG STATUS', 'HATI-HATI 50% · BERHENTI 70%'),
               const SizedBox(height: 8),
               _group('KAMERA'),
               _row('FRAME MASUK', '$frames'),

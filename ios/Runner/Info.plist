@@ -66,5 +66,7 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Kamera depan dipakai untuk memantau mata, mulut, dan posisi kepala pengemudi guna mendeteksi kantuk. Video tidak direkam atau dikirim.</string>
 </dict>
 </plist>
